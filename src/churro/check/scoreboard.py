@@ -7,7 +7,7 @@ from dataclasses import asdict, dataclass
 from churro.check.verdicts import EnvSummary, Severity, Verdict, summarize
 
 _STATUS_ORDER = {"broken": 0, "partly_broken": 1, "ok": 2, "unchecked": 3}
-_STATUS_WORDS = {
+STATUS_WORDS = {
     "broken": "broken",
     "partly_broken": "partly broken",
     "ok": "ok",
@@ -68,7 +68,7 @@ def scoreboard_markdown(results: Sequence[EnvResult], checked_on: str) -> str:
         "| --- | --- | --- | --- | --- |",
     ]
     lines += [
-        f"| {r.env_id} | {_STATUS_WORDS[r.summary.status]} | {r.summary.n_checked} "
+        f"| {r.env_id} | {STATUS_WORDS[r.summary.status]} | {r.summary.n_checked} "
         f"| {r.summary.n_broken} | {_notes(r)} |"
         for r in ordered
     ]
