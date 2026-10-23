@@ -1,7 +1,52 @@
 # Churro Check — Build Plan
 
-_Written 2026-10-23, revised the same night after reading verifiers' and Harbor's source.
-Branch: `feat/churro-check` (from `feat/runpod-ladder`)._
+_Written 2026-10-23, revised the same night after reading verifiers' and Harbor's source,
+and again on Oct 23 afternoon with the decided plan. Branch: `feat/churro-check`._
+
+## Decided (Oct 23)
+
+Churro continues as a **research project with an income side track**, aiming at impact,
+prestige and speed. Context doc for collaborators: "Churro: Where It Stands and What's Next".
+
+### Goals ranked by expected value
+
+Chance (our estimate, assuming the Oct 31 recheck passes) x worth (impact + prestige + speed, 1-5 each).
+
+| Rank | Outcome | Chance | Worth /15 | EV |
+|---|---|---|---|---|
+| 1 | Public audit + fixes accepted by environment authors | ~70% | 12 | 8.4 |
+| 2 | arXiv preprint | ~85% | 9 | 7.7 |
+| 3 | Code merged into Prime's verifiers (`vf-validate` checks) | ~35% | 13 | 4.6 |
+| 4 | ICLR 2027 workshop acceptance | ~35% | 10 | 3.5 |
+| 5 | First $500 income | ~40% | 7 | 2.8 |
+| 6 | Internship or job offer | ~20% | 8 | 1.6 |
+| 7 | Startup with recurring revenue | ~7% | 8 | 0.6 |
+| 8 | VC funding | ~2% | 9 | 0.2 |
+
+### Timeline
+
+| Weeks | Dates | Main track | Income side track (~2 h/week) |
+|---|---|---|---|
+| 1 | Oct 24-31 | Recheck (`RUN_RECHECK.bat`) -> go/stop; open the verifiers proposal | Ask in Prime's Discord whether bounties are open |
+| 2-4 | Nov 1-21 | Publish the audit; file issues on broken environments | - |
+| 3-6 | Nov 8-Dec 5 | Send the verifiers code if Prime agrees | Fix broken environments for bounties |
+| 4-8 | Nov 15-Dec 19 | - | Apply to 5 contractor listings; email 5 vendors with the audit link |
+| 6-12 | Dec 1-Jan 15 | arXiv paper | Target: first $500 by Dec 31 |
+| - | ~Feb 1, 2027 | ICLR 2027 workshop submission (workshops announced Nov 29) | - |
+
+### Checkpoints
+
+- **Oct 31:** fewer than 3 real broken graders on the latest classic verifiers (0.3.1) -> stop.
+- **Dec 5:** no outside response (no fixes accepted, no reply from Prime) -> finish the paper and stop.
+- **Jan 15:** consider a startup only if someone has paid twice.
+
+### Finding from Oct 23: the Hub is split across two verifiers stacks
+
+verifiers 0.3.1 (Aug 24, 2026) is the last release with the classic `load_environment()` API;
+0.4.0 (Oct 12, 2026) ships only `verifiers.v1`. Most community Hub environments use the classic
+API, so they are checked under 0.3.1 (`tools/recheck.py`), and v1 tasksets go through
+`churro check-taskset`. How many Hub environments can't run on current verifiers is itself a
+number worth reporting.
 
 ## What we're building
 
