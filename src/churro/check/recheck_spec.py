@@ -25,9 +25,17 @@ class TestClassifyFailure:
             ("OSError: [WinError 6] The handle is invalid", "needs_linux"),
             ("error: Failed to build `foo==0.1.0`", "install_failed"),
             ("Because foo was not found in the package registry", "install_failed"),
+            ("  x Failed to resolve `--with` requirement", "install_failed"),
             ("ModuleNotFoundError: No module named 'datasets_extra'", "load_failed"),
         ],
-        ids=["needs-new-verifiers", "windows-process-pool", "build-error", "missing-package", "other"],
+        ids=[
+            "needs-new-verifiers",
+            "windows-process-pool",
+            "build-error",
+            "missing-package",
+            "unresolvable-requirement",
+            "other",
+        ],
     )
     def test_reads_the_cause_from_stderr(self, stderr: str, expected: str) -> None:
         assert classify_failure(stderr) == expected

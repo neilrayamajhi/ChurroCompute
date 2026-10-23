@@ -63,7 +63,7 @@ def main() -> int:
 
     (args.results / "logs").mkdir(parents=True, exist_ok=True)
     todo = merge_candidates(MUST_CHECK, _previous_scan(), [] if args.no_listing else _listing(), args.limit)
-    pending = [s for s in todo if args.redo or not result_path(args.results, s).exists()]
+    pending = [s for s in todo if args.redo or not _checked(result_path(args.results, s))]
     print(f"{len(todo)} environments in scope, {len(pending)} to check, {args.workers} at a time", flush=True)
 
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
@@ -91,7 +91,9 @@ def _check(slug: str, args: argparse.Namespace) -> tuple[str, float]:
     log_path = args.results / "logs" / f"{out_path.stem}.log"
     command = [
         "uv", "run", "--no-project", "--python", args.python,
-        "--with-editable", str(REPO),
+        # uv splits --with values on commas, and the repo path may contain some
+        # ("My Code, Projects, etc"), so point at it as "." from inside the repo.
+        "--with-editable", ".",
         "--with", LEGACY_VERIFIERS,
         "--with", slug.rsplit("/", 1)[-1],
         "--extra-index-url", PRIME_HUB_INDEX.format(slug=slug),
@@ -99,7 +101,7 @@ def _check(slug: str, args: argparse.Namespace) -> tuple[str, float]:
         "--rows", str(args.rows), "--json", str(out_path),
     ]
     proc = subprocess.Popen(
-        command, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        command, cwd=REPO, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         text=True, encoding="utf-8", errors="replace", env=_env(),
     )
     try:
@@ -115,6 +117,13 @@ def _check(slug: str, args: argparse.Namespace) -> tuple[str, float]:
         return failure, time.time() - started
     status = json.loads(out_path.read_text(encoding="utf-8"))["summary"]["status"]
     return status, time.time() - started
+
+
+def _checked(path: Path) -> bool:
+    """A finished check saves its verdicts; a failed attempt doesn't, so it's retried."""
+    if not path.exists():
+        return False
+    return "verdicts" in json.loads(path.read_text(encoding="utf-8"))
 
 
 def _previous_scan() -> list[str]:

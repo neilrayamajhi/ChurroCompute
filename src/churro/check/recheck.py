@@ -17,7 +17,12 @@ _REASONS: dict[Failure, str] = {
     "timeout": "the check took longer than the time limit",
 }
 _WINDOWS_ONLY = ("[WinError 6] The handle is invalid", "process pool")
-_INSTALL = ("No solution found", "not found in the package registry", "Failed to build")
+_INSTALL = (
+    "No solution found",
+    "not found in the package registry",
+    "Failed to build",
+    "Failed to resolve",
+)
 
 
 def classify_failure(stderr: str) -> Failure:
