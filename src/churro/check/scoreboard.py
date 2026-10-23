@@ -6,6 +6,9 @@ from dataclasses import asdict, dataclass
 
 from churro.check.verdicts import EnvSummary, Severity, Verdict, summarize
 
+PHRASING_LIMIT = 0.5
+"""Share of reworded correct answers a grader may reject before it counts as a problem."""
+
 _STATUS_ORDER = {"broken": 0, "partly_broken": 1, "ok": 2, "unchecked": 3}
 STATUS_WORDS = {
     "broken": "broken",
@@ -33,11 +36,20 @@ def env_result_from_verdicts(
     deterministic: bool | None = None,
 ) -> EnvResult:
     summary = summarize(list(verdicts.values()))
+    main_problem = _main_problem(list(verdicts.values()), summary)
+    if (
+        summary.status == "ok"
+        and phrasing_rejection_rate is not None
+        and phrasing_rejection_rate >= PHRASING_LIMIT
+    ):
+        # Not counted as broken: the prompt may require an exact format. But training on
+        # such a grader rewards wording over correctness, so it leads the notes.
+        main_problem = _phrasing_problem(phrasing_rejection_rate)
     return EnvResult(
         env_id=env_id,
         source=source,
         summary=summary,
-        main_problem=_main_problem(list(verdicts.values()), summary),
+        main_problem=main_problem,
         phrasing_rejection_rate=phrasing_rejection_rate,
         deterministic=deterministic,
     )
@@ -48,7 +60,8 @@ def result_to_json(result: EnvResult) -> dict[str, object]:
 
 
 def result_from_json(data: Mapping[str, object]) -> EnvResult:
-    fields = dict(data)
+    """Read a saved result, ignoring any extra keys a runner stored beside it."""
+    fields = {name: data[name] for name in EnvResult.__dataclass_fields__}
     fields["summary"] = EnvSummary(**fields["summary"])  # type: ignore[arg-type]
     return EnvResult(**fields)  # type: ignore[arg-type]
 
@@ -87,10 +100,18 @@ def _main_problem(verdicts: list[Verdict], summary: EnvSummary) -> str | None:
     return None
 
 
+def _phrasing_problem(rate: float) -> str:
+    return (
+        f"strict about format: rejects {rate:.0%} of correct answers worded differently "
+        "(e.g. 'Answer: X')"
+    )
+
+
 def _notes(result: EnvResult) -> str:
     notes = [result.main_problem] if result.main_problem else []
-    if result.phrasing_rejection_rate:
-        notes.append(f"rejects {result.phrasing_rejection_rate:.0%} of reworded correct answers")
+    rate = result.phrasing_rejection_rate
+    if rate and result.main_problem != _phrasing_problem(rate):
+        notes.append(f"rejects {rate:.0%} of reworded correct answers")
     if result.deterministic is False:
         notes.append("scores change between runs")
     return "; ".join(notes)

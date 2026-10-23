@@ -78,3 +78,13 @@ class TestCheckAnswerKey:
         assert report.consistency == ConsistencyReport(
             n_items_tested=1, n_repeats=2, disagreement_rate=1.0, max_spread=1.0, deterministic=False
         )
+
+
+class TestAnswerTags:
+    def test_reference_is_tried_inside_the_environments_own_tag(self) -> None:
+        def tagged_only(task: AnswerKeyTask, text: str) -> float:
+            return 1.0 if text == f"<reversed_text>{task.answer}</reversed_text>" else 0.0
+
+        report = check_answer_key(TASKS[:2], tagged_only, n_repeats=2, answer_tags=["reversed_text"])
+
+        assert (report.summary.status, report.phrasing.n_answers_tested) == ("ok", 2)

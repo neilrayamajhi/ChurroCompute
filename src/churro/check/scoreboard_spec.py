@@ -58,6 +58,11 @@ class TestJsonRoundTrip:
 
         assert result_from_json(result_to_json(result)) == result
 
+    def test_extra_keys_saved_by_a_runner_are_ignored(self) -> None:
+        result = EnvResult("e", "answer-key", EnvSummary(1, 1, 0, 0, {"ok": 1}, "ok"), None, None, None)
+
+        assert result_from_json({**result_to_json(result), "grader_errors": 2}) == result
+
 
 class TestScoreboardMarkdown:
     def test_broken_first_then_by_name_with_plain_words(self) -> None:
@@ -104,3 +109,18 @@ class TestScoreboardMarkdown:
                 "",
             ]
         )
+
+
+class TestPhrasingNote:
+    def test_rejecting_most_reworded_correct_answers_leads_the_notes_but_stays_ok(self) -> None:
+        result = env_result_from_verdicts("fingpt", "answer-key", {"a": OK, "b": OK}, phrasing_rejection_rate=1.0)
+
+        assert (result.summary.status, result.main_problem) == (
+            "ok",
+            "strict about format: rejects 100% of correct answers worded differently (e.g. 'Answer: X')",
+        )
+
+    def test_a_few_rejected_rewordings_stay_a_note(self) -> None:
+        result = env_result_from_verdicts("gsm", "answer-key", {"a": OK}, phrasing_rejection_rate=0.2)
+
+        assert (result.summary.status, result.main_problem) == ("ok", None)

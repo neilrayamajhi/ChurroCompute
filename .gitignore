@@ -26,3 +26,7 @@ outputs/
 
 # Claude Code local state (per-machine, not project config)
 .claude/
+
+# Recheck logs (results JSON and SCOREBOARD.md stay tracked)
+results/logs/
+results/recheck_log.txt
