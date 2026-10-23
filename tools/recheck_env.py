@@ -8,14 +8,18 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
+import sys
 from dataclasses import asdict
+from importlib import metadata
 from pathlib import Path
-
-import verifiers as vf
 
 from churro.check.report import format_env_report
 from churro.check.scoreboard import result_to_json
 from churro.check.verifiers_legacy import check_legacy_env
+
+# Packages whose versions explain most install clashes in the classic verifiers stack.
+WATCHED = ("verifiers", "prime-sandboxes", "prime-tunnel", "renderers", "connectrpc", "connect-python")
 
 
 def main() -> None:
@@ -26,7 +30,15 @@ def main() -> None:
     parser.add_argument("--json", type=Path, required=True, help="where to save the result")
     args = parser.parse_args()
 
-    env = vf.load_environment(args.env_slug.rsplit("/", 1)[-1])
+    try:
+        import verifiers as vf
+
+        env = vf.load_environment(args.env_slug.rsplit("/", 1)[-1])
+    except Exception:
+        # Goes into the log before the traceback, so a clash can be traced to the
+        # package that pulled the wrong version in.
+        print(_install_report(), file=sys.stderr, flush=True)
+        raise
     check = check_legacy_env(env, args.env_slug, rows=args.rows, n_repeats=args.repeats)
     print(format_env_report(check.result, check.verdicts))
     payload = {
@@ -37,6 +49,26 @@ def main() -> None:
         "verifiers_version": vf.__version__,
     }
     args.json.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+
+
+def _install_report() -> str:
+    lines = ["--- installed versions ---"]
+    for name in WATCHED:
+        try:
+            lines.append(f"{name}=={metadata.version(name)}")
+        except metadata.PackageNotFoundError:
+            lines.append(f"{name}: not installed")
+    lines.append("--- what requires them ---")
+    for dist in metadata.distributions():
+        for requirement in dist.requires or []:
+            needed = re.match(r"[A-Za-z0-9._-]+", requirement)
+            if needed and _normal(needed.group()) in WATCHED and "extra ==" not in requirement:
+                lines.append(f"{dist.metadata['Name']}=={dist.version} requires {requirement}")
+    return "\n".join(lines)
+
+
+def _normal(name: str) -> str:
+    return re.sub(r"[-_.]+", "-", name).lower()
 
 
 if __name__ == "__main__":

@@ -1,16 +1,20 @@
 from __future__ import annotations
 
-from collections.abc import Iterable
+import re
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import Literal
 
 from churro.check.scoreboard import EnvResult
 from churro.check.verdicts import EnvSummary
 
-Failure = Literal["needs_v1", "needs_linux", "install_failed", "load_failed", "timeout"]
+Failure = Literal[
+    "needs_v1", "needs_old_verifiers", "needs_linux", "install_failed", "load_failed", "timeout"
+]
 
 _REASONS: dict[Failure, str] = {
     "needs_v1": "built for verifiers 0.4+ (v1); not checked by the classic-environment pass",
+    "needs_old_verifiers": "built for a verifiers older than 0.3; not checked",
     "needs_linux": "its grader can't run on Windows (process pool); recheck on Linux",
     "install_failed": "the environment package failed to install",
     "load_failed": "the environment failed to load",
@@ -23,17 +27,74 @@ _INSTALL = (
     "Failed to build",
     "Failed to resolve",
 )
+_NO_SOLUTION = "No solution found"
+
+# uv explains a failed install as "Because <env> depends on verifiers>=0.1.10,<0.1.12 and ...".
+# The explanation wraps across lines, so any whitespace may separate the words.
+_CLAUSE_PATTERN = r"[<>=!~]=?\s*[0-9][\w.*]*"
+_VERIFIERS_REQUIREMENT = re.compile(
+    rf"depends?\s+on\s+verifiers\s*({_CLAUSE_PATTERN}(?:\s*,\s*{_CLAUSE_PATTERN})*)"
+)
+_CLAUSE = re.compile(r"([<>=!~]=?)\s*([0-9][\w.*]*)")
+_ERROR_LINE = re.compile(r"^[A-Za-z_][\w.]*(?:Error|Exception): .+$", re.MULTILINE)
+
+Version = tuple[int, int, int]
 
 
 def classify_failure(stderr: str) -> Failure:
     """Why an environment's check produced no result, read from the subprocess's stderr."""
-    if "No solution found" in stderr and "verifiers>=0.4" in stderr:
-        return "needs_v1"
+    if _NO_SOLUTION in stderr:
+        era = _verifiers_era(required_verifiers(stderr))
+        if era is not None:
+            return era
     if any(marker in stderr for marker in _WINDOWS_ONLY):
         return "needs_linux"
     if any(marker in stderr for marker in _INSTALL):
         return "install_failed"
     return "load_failed"
+
+
+def required_verifiers(stderr: str) -> list[tuple[str, Version]]:
+    """The verifiers versions an environment accepts, from uv's explanation of a failed install.
+
+    uv may restate the requirement while explaining; the last statement is its conclusion.
+    Returns (operator, version) pairs, e.g. [(">=", (0, 1, 10)), ("<", (0, 1, 12))].
+    """
+    statements = _VERIFIERS_REQUIREMENT.findall(stderr)
+    if not statements:
+        return []
+    return [(op, _version(text)) for op, text in _CLAUSE.findall(statements[-1])]
+
+
+def fallback_verifiers(stderr: str) -> str | None:
+    """Another 0.3-series verifiers to retry with, when the environment pins one exactly.
+
+    Classic environments run on any 0.3 release, so one that pins 0.3.0 can still be
+    checked. Older pins (0.1, 0.2) use a different API and are reported instead.
+    """
+    if _NO_SOLUTION not in stderr:
+        return None
+    for op, version in required_verifiers(stderr):
+        if op == "==" and version[:2] == (0, 3) and version != (0, 3, 1):
+            return ".".join(str(part) for part in version)
+    return None
+
+
+def final_error(stderr: str) -> str | None:
+    """The exception a crashed Python process ended with, e.g. "RuntimeError: ..."."""
+    found = _ERROR_LINE.findall(stderr)
+    return found[-1].strip() if found else None
+
+
+def shared_setup_error(first_errors: Sequence[str | None]) -> str | None:
+    """The error, when the first environments all failed to load with the very same one.
+
+    Different environments failing identically means the checking setup is broken (a
+    package clash, say), not the environments, so the rest of the run would be wasted.
+    """
+    if not first_errors or None in first_errors or len(set(first_errors)) != 1:
+        return None
+    return first_errors[0]
 
 
 def failure_result(env_id: str, failure: Failure) -> EnvResult:
@@ -60,3 +121,18 @@ def merge_candidates(
 
 def result_path(results_dir: Path, env_slug: str) -> Path:
     return results_dir / f"{env_slug.replace('/', '__')}.json"
+
+
+def _verifiers_era(clauses: Sequence[tuple[str, Version]]) -> Failure | None:
+    for op, version in clauses:
+        if op in (">=", ">", "==", "~=") and version >= (0, 4, 0):
+            return "needs_v1"
+        if (op in ("==", "<=") and version < (0, 3, 0)) or (op == "<" and version <= (0, 3, 0)):
+            return "needs_old_verifiers"
+    return None
+
+
+def _version(text: str) -> Version:
+    parts = [int(part) for part in re.findall(r"\d+", text)[:3]]
+    major, minor, patch = (parts + [0, 0, 0])[:3]
+    return (major, minor, patch)

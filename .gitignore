@@ -30,3 +30,4 @@ outputs/
 # Recheck logs (results JSON and SCOREBOARD.md stay tracked)
 results/logs/
 results/recheck_log.txt
+results/*.partial.json

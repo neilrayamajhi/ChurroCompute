@@ -19,6 +19,7 @@ import sys
 import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import dataclass
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -29,8 +30,11 @@ from scan_hub import _candidates, _kill_tree  # noqa: E402
 from churro.check.recheck import (  # noqa: E402
     classify_failure,
     failure_result,
+    fallback_verifiers,
+    final_error,
     merge_candidates,
     result_path,
+    shared_setup_error,
 )
 from churro.check.scoreboard import (  # noqa: E402
     result_from_json,
@@ -47,6 +51,7 @@ LEGACY_PINS = (
     "prime-tunnel==0.1.10",
     "renderers==0.1.10",
 )
+EARLY_STOP_AFTER = 3
 MUST_CHECK = (
     "liuliu/regex-craft",
     "sgzsh269/fingpt-sentiment",
@@ -66,6 +71,10 @@ def main() -> int:
     parser.add_argument("--results", type=Path, default=REPO / "results")
     parser.add_argument("--no-listing", action="store_true", help="skip fetching the Hub listing")
     parser.add_argument("--redo", action="store_true", help="recheck environments already done")
+    parser.add_argument(
+        "--keep-going", action="store_true",
+        help=f"don't stop when the first {EARLY_STOP_AFTER} environments crash the same way",
+    )
     args = parser.parse_args()
 
     (args.results / "logs").mkdir(parents=True, exist_ok=True)
@@ -73,12 +82,27 @@ def main() -> int:
     pending = [s for s in todo if args.redo or not _checked(result_path(args.results, s))]
     print(f"{len(todo)} environments in scope, {len(pending)} to check, {args.workers} at a time", flush=True)
 
+    first_errors: list[str | None] = []
+    stopped_for = None
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
         futures = {pool.submit(_check, slug, args): slug for slug in pending}
         for done, future in enumerate(as_completed(futures), 1):
             slug = futures[future]
-            status, seconds = future.result()
-            print(f"[{done}/{len(pending)}] {slug:50} {status:14} {seconds:4.0f}s", flush=True)
+            outcome = future.result()
+            print(f"[{done}/{len(pending)}] {slug:50} {outcome.status:19} {outcome.seconds:4.0f}s", flush=True)
+            if args.keep_going or len(first_errors) >= EARLY_STOP_AFTER:
+                continue
+            first_errors.append(outcome.setup_error)
+            if len(first_errors) == EARLY_STOP_AFTER and (stopped_for := shared_setup_error(first_errors)):
+                print(
+                    f"\nStopping early: the first {EARLY_STOP_AFTER} environments all crashed with\n"
+                    f"  {stopped_for}\nThat points at the checking setup, not the environments. "
+                    "Waiting for the ones already running, then stopping.\n"
+                    "Tell Claude; the details are in results/logs.",
+                    flush=True,
+                )
+                pool.shutdown(wait=True, cancel_futures=True)
+                break
 
     results = [
         result_from_json(json.loads(path.read_text(encoding="utf-8")))
@@ -89,23 +113,60 @@ def main() -> int:
     board.write_text(scoreboard_markdown(results, dt.date.today().isoformat()), encoding="utf-8")
     print("\nstatus counts:", dict(Counter(r.summary.status for r in results)))
     print(f"scoreboard: {board}")
-    return 0
+    return 1 if stopped_for else 0
 
 
-def _check(slug: str, args: argparse.Namespace) -> tuple[str, float]:
+@dataclass(frozen=True)
+class Outcome:
+    status: str
+    seconds: float
+    setup_error: str | None  # the crash line, when the environment failed to load
+
+
+@dataclass(frozen=True)
+class _Attempt:
+    log: str
+    stderr: str
+    timed_out: bool
+
+
+def _check(slug: str, args: argparse.Namespace) -> Outcome:
     started = time.time()
     out_path = result_path(args.results, slug)
+    # The check writes here first, so an earlier result is only replaced by a finished one.
+    fresh = out_path.with_name(f"{out_path.stem}.partial.json")
+    fresh.unlink(missing_ok=True)
+
+    attempts = [_attempt(slug, args, LEGACY_PINS, fresh)]
+    older = None if attempts[-1].timed_out else fallback_verifiers(attempts[-1].stderr)
+    if not fresh.exists() and older is not None:
+        attempts.append(_attempt(slug, args, (f"verifiers=={older}", *LEGACY_PINS[1:]), fresh))
     log_path = args.results / "logs" / f"{out_path.stem}.log"
+    log_path.write_text("\n\n".join(attempt.log for attempt in attempts), encoding="utf-8")
+
+    if fresh.exists():
+        os.replace(fresh, out_path)
+        status = json.loads(out_path.read_text(encoding="utf-8"))["summary"]["status"]
+        return Outcome(status, time.time() - started, None)
+    last = attempts[-1]
+    failure = "timeout" if last.timed_out else classify_failure(last.stderr)
+    if not _checked(out_path):  # never overwrite an earlier real result with a failure note
+        out_path.write_text(json.dumps(result_to_json(failure_result(slug, failure)), indent=2), encoding="utf-8")
+    setup_error = final_error(last.stderr) if failure == "load_failed" else None
+    return Outcome(failure, time.time() - started, setup_error)
+
+
+def _attempt(slug: str, args: argparse.Namespace, pins: tuple[str, ...], json_path: Path) -> _Attempt:
     command = [
         "uv", "run", "--no-project", "--python", args.python,
         # uv splits --with values on commas, and the repo path may contain some
         # ("My Code, Projects, etc"), so point at it as "." from inside the repo.
         "--with-editable", ".",
-        *(arg for pin in LEGACY_PINS for arg in ("--with", pin)),
+        *(arg for pin in pins for arg in ("--with", pin)),
         "--with", slug.rsplit("/", 1)[-1],
         "--extra-index-url", PRIME_HUB_INDEX.format(slug=slug),
         "python", str(REPO / "tools" / "recheck_env.py"), slug,
-        "--rows", str(args.rows), "--json", str(out_path),
+        "--rows", str(args.rows), "--json", str(json_path),
     ]
     proc = subprocess.Popen(
         command, cwd=REPO, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -113,17 +174,13 @@ def _check(slug: str, args: argparse.Namespace) -> tuple[str, float]:
     )
     try:
         stdout, stderr = proc.communicate(timeout=args.timeout)
-        failure = None if out_path.exists() else classify_failure(stderr)
+        timed_out = False
     except subprocess.TimeoutExpired:
         _kill_tree(proc.pid)
         stdout, stderr = proc.communicate()
-        failure = "timeout"
-    log_path.write_text(f"$ {' '.join(command)}\n\n--- stdout ---\n{stdout}\n--- stderr ---\n{stderr}", encoding="utf-8")
-    if failure is not None:
-        out_path.write_text(json.dumps(result_to_json(failure_result(slug, failure)), indent=2), encoding="utf-8")
-        return failure, time.time() - started
-    status = json.loads(out_path.read_text(encoding="utf-8"))["summary"]["status"]
-    return status, time.time() - started
+        timed_out = True
+    log = f"$ {' '.join(command)}\n\n--- stdout ---\n{stdout}\n--- stderr ---\n{stderr}"
+    return _Attempt(log, stderr, timed_out)
 
 
 def _checked(path: Path) -> bool:
