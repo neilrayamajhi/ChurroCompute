@@ -39,7 +39,14 @@ from churro.check.scoreboard import (  # noqa: E402
 )
 from churro.pod_ladder import PRIME_HUB_INDEX  # noqa: E402
 
-LEGACY_VERIFIERS = "verifiers==0.3.1"
+LEGACY_PINS = (
+    "verifiers==0.3.1",
+    # Pinned to verifiers 0.3.1's own lock file. Newer prime-sandboxes refuses to import
+    # next to the connect-python that the rest of that stack still pulls in.
+    "prime-sandboxes==0.2.39",
+    "prime-tunnel==0.1.10",
+    "renderers==0.1.10",
+)
 MUST_CHECK = (
     "liuliu/regex-craft",
     "sgzsh269/fingpt-sentiment",
@@ -94,7 +101,7 @@ def _check(slug: str, args: argparse.Namespace) -> tuple[str, float]:
         # uv splits --with values on commas, and the repo path may contain some
         # ("My Code, Projects, etc"), so point at it as "." from inside the repo.
         "--with-editable", ".",
-        "--with", LEGACY_VERIFIERS,
+        *(arg for pin in LEGACY_PINS for arg in ("--with", pin)),
         "--with", slug.rsplit("/", 1)[-1],
         "--extra-index-url", PRIME_HUB_INDEX.format(slug=slug),
         "python", str(REPO / "tools" / "recheck_env.py"), slug,
