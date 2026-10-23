@@ -73,13 +73,13 @@ Network limits tonight: no PyPI, Prime Hub, Hugging Face, or Docker Hub from eit
 machine. So tonight is code + tests + the write-up draft; live runs come later.
 
 - [x] `BUILD_PLAN.md` (this file)
-- [ ] Pure verdict + probe logic, with tests
-- [ ] Harbor results reader + verdicts, with fixture tests
-- [ ] verifiers v1 adapter (written against v1 source; **untested until verifiers can be installed**)
-- [ ] Scoreboard builder
-- [ ] `churro` CLI
-- [ ] `AUDIT_DRAFT.md`: the public audit write-up, from existing findings
-- [ ] `OVERNIGHT_SUMMARY.md`: what was built, plain-language walkthrough, commands to run
+- [x] Pure verdict + probe logic, with tests
+- [x] Harbor results reader + verdicts, with fixture tests
+- [x] verifiers v1 adapter (written against v1 source; **scoring path untested until verifiers can be installed**)
+- [x] Scoreboard builder
+- [x] `churro` CLI
+- [x] `AUDIT_DRAFT.md`: the public audit write-up, from existing findings
+- [x] `OVERNIGHT_SUMMARY.md`: what was built, plain-language walkthrough, commands to run
 
 ## Needs internet (run on a normal connection)
 
