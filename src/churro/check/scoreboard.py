@@ -60,7 +60,7 @@ def scoreboard_markdown(results: Sequence[EnvResult], checked_on: str) -> str:
     lines = [
         "# Churro scoreboard",
         "",
-        f"Checked {checked_on}. {len(results)} environments: "
+        f"Checked {checked_on}. {len(results)} environment{'' if len(results) == 1 else 's'}: "
         f"{counts['broken']} broken, {counts['partly_broken']} partly broken, "
         f"{counts['ok']} ok, {counts['unchecked']} can't check.",
         "",

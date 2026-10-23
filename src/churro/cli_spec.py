@@ -57,5 +57,5 @@ class TestScoreboard:
 
         assert (code, board.read_text().splitlines()[2]) == (
             0,
-            "Checked 2026-11-14. 1 environments: 1 broken, 0 partly broken, 0 ok, 0 can't check.",
+            "Checked 2026-11-14. 1 environment: 1 broken, 0 partly broken, 0 ok, 0 can't check.",
         )

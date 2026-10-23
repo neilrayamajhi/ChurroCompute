@@ -18,6 +18,10 @@ def format_env_report(result: EnvResult, verdicts: Mapping[str, Verdict]) -> str
             f"churro check: {result.env_id} ({result.source}, {summary.n_tasks} tasks)",
             *(f"  {_LABELS[v.severity]:<7} {task}: {v.reason}" for task, v in rows),
             f"status: {STATUS_WORDS[summary.status]} ({summary.n_broken} of {summary.n_checked} "
-            f"checked tasks broken, {summary.n_warn} warnings)",
+            f"checked tasks broken, {summary.n_warn} warning{_s(summary.n_warn)})",
         ]
     )
+
+
+def _s(count: int) -> str:
+    return "" if count == 1 else "s"
