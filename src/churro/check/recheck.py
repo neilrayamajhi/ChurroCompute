@@ -97,6 +97,11 @@ def shared_setup_error(first_errors: Sequence[str | None]) -> str | None:
     return first_errors[0]
 
 
+def failure_from_reason(reason: str) -> Failure | None:
+    """Which failure a saved failure note describes (results saved before notes named it)."""
+    return next((failure for failure, text in _REASONS.items() if text == reason), None)
+
+
 def failure_result(env_id: str, failure: Failure) -> EnvResult:
     return EnvResult(
         env_id=env_id,

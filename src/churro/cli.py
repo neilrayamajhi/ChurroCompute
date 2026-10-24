@@ -3,6 +3,7 @@
     churro check-harbor <oracle-job-dir> <nop-job-dir> --name <env>   # Harbor coding/terminal tasks
     churro check-taskset <taskset-id>                                # verifiers v1 answer-key tasks
     churro scoreboard <result.json>...                               # public Markdown table
+    churro breakdown <result.json>...                                # audit counts: bugs vs mismatches
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ import json
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
+from churro.check.breakdown import breakdown, breakdown_markdown
 from churro.check.harbor_results import harbor_verdicts
 from churro.check.report import format_env_report
 from churro.check.scoreboard import (
@@ -60,6 +62,13 @@ def _parser() -> argparse.ArgumentParser:
     board.add_argument("--date", default=dt.date.today().isoformat())
     board.add_argument("--out", type=Path, help="write Markdown here instead of printing it")
     board.set_defaults(run=_scoreboard)
+
+    counts = commands.add_parser(
+        "breakdown", help="count broken graders apart from version mismatches and unchecked ones"
+    )
+    counts.add_argument("results", type=Path, nargs="+")
+    counts.add_argument("--out", type=Path, help="write Markdown here instead of printing it")
+    counts.set_defaults(run=_breakdown)
     return parser
 
 
@@ -85,6 +94,17 @@ def _check_taskset(args: argparse.Namespace) -> int:
 def _scoreboard(args: argparse.Namespace) -> int:
     results = [result_from_json(json.loads(path.read_text())) for path in args.results]
     markdown = scoreboard_markdown(results, checked_on=args.date)
+    if args.out:
+        args.out.write_text(markdown)
+    else:
+        print(markdown)
+    return 0
+
+
+def _breakdown(args: argparse.Namespace) -> int:
+    # A run in progress leaves .partial.json files; they aren't results yet.
+    paths = [path for path in args.results if not path.name.endswith(".partial.json")]
+    markdown = breakdown_markdown(breakdown([json.loads(path.read_text()) for path in paths]))
     if args.out:
         args.out.write_text(markdown)
     else:

@@ -29,6 +29,7 @@ sys.path.insert(0, str(REPO / "tools"))
 
 from scan_hub import _candidates, _kill_tree  # noqa: E402
 
+from churro.check.breakdown import breakdown, breakdown_markdown  # noqa: E402
 from churro.check.recheck import (  # noqa: E402
     classify_failure,
     failure_result,
@@ -106,13 +107,15 @@ def main() -> int:
                 pool.shutdown(wait=True, cancel_futures=True)
                 break
 
-    results = [
-        result_from_json(json.loads(path.read_text(encoding="utf-8")))
+    payloads = [
+        json.loads(path.read_text(encoding="utf-8"))
         for slug in todo
         if (path := result_path(args.results, slug)).exists()
     ]
+    results = [result_from_json(payload) for payload in payloads]
     board = args.results / "SCOREBOARD.md"
     board.write_text(scoreboard_markdown(results, dt.date.today().isoformat()), encoding="utf-8")
+    (args.results / "BREAKDOWN.md").write_text(breakdown_markdown(breakdown(payloads)), encoding="utf-8")
     print("\nstatus counts:", dict(Counter(r.summary.status for r in results)))
     print(f"scoreboard: {board}")
     return 1 if stopped_for else 0
@@ -153,7 +156,8 @@ def _check(slug: str, args: argparse.Namespace) -> Outcome:
     last = attempts[-1]
     failure = "timeout" if last.timed_out else classify_failure(last.stderr)
     if not _checked(out_path):  # never overwrite an earlier real result with a failure note
-        out_path.write_text(json.dumps(result_to_json(failure_result(slug, failure)), indent=2), encoding="utf-8")
+        note = {**result_to_json(failure_result(slug, failure)), "failure": failure}
+        out_path.write_text(json.dumps(note, indent=2), encoding="utf-8")
     setup_error = final_error(last.stderr) if failure == "load_failed" else None
     return Outcome(failure, time.time() - started, setup_error)
 
