@@ -14,6 +14,7 @@ from dataclasses import asdict
 from importlib import metadata
 from pathlib import Path
 
+from churro.check.recheck import CHECKER_VERSION
 from churro.check.report import format_env_report
 from churro.check.scoreboard import result_to_json
 from churro.check.verifiers_legacy import check_legacy_env
@@ -47,6 +48,7 @@ def main() -> None:
         "dict_only_grader": check.dict_only_grader,
         "grader_errors": check.grader_errors,
         "verifiers_version": vf.__version__,
+        "checker": CHECKER_VERSION,
     }
     args.json.write_text(json.dumps(payload, indent=2), encoding="utf-8")
 

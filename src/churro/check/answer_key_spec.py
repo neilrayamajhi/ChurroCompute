@@ -88,3 +88,25 @@ class TestAnswerTags:
         report = check_answer_key(TASKS[:2], tagged_only, n_repeats=2, answer_tags=["reversed_text"])
 
         assert (report.summary.status, report.phrasing.n_answers_tested) == ("ok", 2)
+
+    def test_wrong_answer_is_written_in_the_same_format_as_the_right_one(self) -> None:
+        # Only checks for a \boxed{} answer, not what's in it. An unformatted wrong
+        # answer would score 0 and hide that.
+        def any_boxed(task: AnswerKeyTask, text: str) -> float:
+            return 1.0 if text.startswith("\\boxed{") else 0.0
+
+        report = check_answer_key(TASKS[:2], any_boxed, n_repeats=2)
+
+        assert report.verdicts["t0"].code == "cannot_tell_right_from_wrong"
+
+    def test_think_tag_parsers_get_answers_after_a_reasoning_block(self) -> None:
+        def after_think(task: AnswerKeyTask, text: str) -> float:
+            if "</think>" not in text:
+                return 0.0
+            return 1.0 if text.split("</think>")[-1].strip() == task.answer else 0.0
+
+        without = check_answer_key(TASKS[:2], after_think, n_repeats=2)
+        with_think = check_answer_key(TASKS[:2], after_think, n_repeats=2, think=True)
+
+        assert (without.summary.status, with_think.summary.status) == ("unchecked", "ok")
+

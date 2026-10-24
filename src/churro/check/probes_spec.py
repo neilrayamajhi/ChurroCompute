@@ -24,6 +24,14 @@ class TestReferenceForms:
         ]
 
 
+    def test_think_wraps_every_form_in_a_reasoning_block(self) -> None:
+        forms = reference_forms("7", think=True)
+
+        assert len(forms) == 3
+        assert all(f.startswith("<think>") and "</think>" in f for f in forms)
+        assert forms[1].endswith("</think>\n\\boxed{7}")
+
+
 class TestPlausibleWrong:
     @pytest.mark.parametrize(
         ("answer", "others", "expected"),

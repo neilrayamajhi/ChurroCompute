@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from churro.check.verifiers_legacy import check_legacy_rows
 
 ROWS = [
@@ -50,3 +52,43 @@ class TestCheckLegacyRows:
         check = check_legacy_rows(ROWS[:2], _crashes_on_blank, "org/crash", answer_tags={"answer"}, n_repeats=2)
 
         assert (check.result.summary.status, check.grader_errors) == ("ok", 2)
+
+
+class ThinkParser:  # stands in for verifiers.ThinkParser; matched by class name
+    answer_field = None
+
+
+class _FakeEnv:
+    def __init__(self, parser: object, eval_rows: list[dict[str, object]] | None, lazy: bool) -> None:
+        self.parser = parser
+        self.rubric = None
+        self.eval_dataset = None if lazy else eval_rows
+        self.dataset = None
+        self._rows = eval_rows
+
+    def get_eval_dataset(self) -> list[dict[str, object]] | None:
+        return self._rows
+
+
+class TestEnvironmentShape:
+    def test_reads_datasets_that_are_built_only_when_asked(self) -> None:
+        from churro.check.verifiers_legacy import _first_rows
+
+        env = _FakeEnv(object(), [{"answer": "1"}, {"answer": "2"}], lazy=True)
+
+        assert _first_rows(env, 5) == [{"answer": "1"}, {"answer": "2"}]
+
+    def test_an_environment_without_any_dataset_says_so(self) -> None:
+        from churro.check.verifiers_legacy import _first_rows
+
+        with pytest.raises(ValueError, match="no dataset"):
+            _first_rows(_FakeEnv(object(), None, lazy=True), 5)
+
+    def test_spots_think_tag_parsers_by_class(self) -> None:
+        from churro.check.verifiers_legacy import _reads_after_thinking
+
+        class Custom(ThinkParser):
+            pass
+
+        assert _reads_after_thinking(_FakeEnv(Custom(), [], lazy=False))
+        assert not _reads_after_thinking(_FakeEnv(object(), [], lazy=False))

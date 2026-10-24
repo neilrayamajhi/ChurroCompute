@@ -35,7 +35,9 @@ from churro.check.recheck import (  # noqa: E402
     failure_result,
     fallback_verifiers,
     final_error,
+    is_current,
     merge_candidates,
+    relabel_windows_only,
     result_path,
     shared_setup_error,
 )
@@ -68,7 +70,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--limit", type=int, default=60, help="environments to check")
     parser.add_argument("--rows", type=int, default=5, help="tasks per environment")
-    parser.add_argument("--timeout", type=int, default=420, help="seconds per environment")
+    parser.add_argument("--timeout", type=int, default=900, help="seconds per environment")
     parser.add_argument("--workers", type=int, default=3, help="environments checked at once")
     parser.add_argument("--python", default="3.12")
     parser.add_argument("--results", type=Path, default=REPO / "results")
@@ -149,13 +151,14 @@ def _check(slug: str, args: argparse.Namespace) -> Outcome:
     log_path = args.results / "logs" / f"{out_path.stem}.log"
     log_path.write_text("\n\n".join(attempt.log for attempt in attempts), encoding="utf-8")
 
-    if fresh.exists():
-        os.replace(fresh, out_path)
-        status = json.loads(out_path.read_text(encoding="utf-8"))["summary"]["status"]
-        return Outcome(status, time.time() - started, None)
     last = attempts[-1]
+    if fresh.exists():
+        payload = relabel_windows_only(json.loads(fresh.read_text(encoding="utf-8")), last.stderr)
+        out_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        fresh.unlink(missing_ok=True)
+        return Outcome(payload.get("failure") or payload["summary"]["status"], time.time() - started, None)
     failure = "timeout" if last.timed_out else classify_failure(last.stderr)
-    if not _checked(out_path):  # never overwrite an earlier real result with a failure note
+    if not _has_verdicts(out_path):  # never overwrite an earlier real result with a failure note
         note = {**result_to_json(failure_result(slug, failure)), "failure": failure}
         out_path.write_text(json.dumps(note, indent=2), encoding="utf-8")
     setup_error = final_error(last.stderr) if failure == "load_failed" else None
@@ -215,10 +218,13 @@ def _run(command: list[str], timeout: float) -> tuple[str, str, int, bool]:
 
 
 def _checked(path: Path) -> bool:
-    """A finished check saves its verdicts; a failed attempt doesn't, so it's retried."""
-    if not path.exists():
-        return False
-    return "verdicts" in json.loads(path.read_text(encoding="utf-8"))
+    """Done already: a finished check by this version of the checker. Failed attempts
+    and results from an older checker are redone."""
+    return path.exists() and is_current(json.loads(path.read_text(encoding="utf-8")))
+
+
+def _has_verdicts(path: Path) -> bool:
+    return path.exists() and "verdicts" in json.loads(path.read_text(encoding="utf-8"))
 
 
 def _previous_scan() -> list[str]:

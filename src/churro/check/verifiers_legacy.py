@@ -40,10 +40,12 @@ def check_legacy_rows(
     env_id: str,
     answer_tags: set[str],
     n_repeats: int = 3,
+    think: bool = False,
 ) -> LegacyCheck:
     """Run every answer-key probe on dataset rows, scoring them the way a rollout would.
 
-    A grader that raises while scoring counts as unscoreable for that reply, not as a 0."""
+    A grader that raises while scoring counts as unscoreable for that reply, not as a 0.
+    `think` means the parser only reads what follows a <think>...</think> block."""
     errors = 0
 
     def safe(row: dict[str, object], text: str, as_dict: bool) -> float | None:
@@ -60,12 +62,13 @@ def check_legacy_rows(
         lambda task, text: safe(rows[int(task.key)], text, False),
         n_repeats=n_repeats,
         answer_tags=answer_tags,
+        think=think,
     )
     dict_only = any(
         report.verdicts[task.key].code == "reference_not_literal"
         and max(
             (safe(rows[int(task.key)], text, True) or 0.0)
-            for text in reference_forms(task.answer or "", answer_tags)
+            for text in reference_forms(task.answer or "", answer_tags, think)
         )
         > 0.0
         for task in tasks
@@ -91,15 +94,30 @@ def check_legacy_env(env: Any, env_id: str, rows: int = 5, n_repeats: int = 3) -
     """Check an environment loaded with classic `verifiers.load_environment()`."""
     from churro.rescore import score_text
 
-    dataset = env.eval_dataset or env.dataset
-    picked = [dict(dataset[i]) for i in range(min(rows, len(dataset)))]
     return check_legacy_rows(
-        picked,
+        _first_rows(env, rows),
         lambda row, text, as_dict: score_text(env, row, text, as_dict=as_dict),
         env_id,
         answer_tags=_answer_tags(env),
         n_repeats=n_repeats,
+        think=_reads_after_thinking(env),
     )
+
+
+def _first_rows(env: Any, n: int) -> list[dict[str, object]]:
+    """The first `n` tasks, preferring the eval split. Some environments build their
+    datasets only when asked (`get_eval_dataset()`), so the attributes can be empty."""
+    for split in ("eval_dataset", "dataset"):
+        data = getattr(env, split, None)
+        getter = getattr(env, f"get_{split}", None)
+        if data is None and callable(getter):
+            try:
+                data = getter()
+            except Exception:  # noqa: BLE001 -- no such split here; try the next one
+                data = None
+        if data is not None and len(data) > 0:
+            return [dict(data[i]) for i in range(min(n, len(data)))]
+    raise ValueError("the environment has no dataset to take answer keys from")
 
 
 def _answer(row: dict[str, object]) -> str | None:
@@ -109,5 +127,16 @@ def _answer(row: dict[str, object]) -> str | None:
 
 
 def _answer_tags(env: Any) -> set[str]:
-    parsers = [getattr(env, "parser", None), getattr(getattr(env, "rubric", None), "parser", None)]
-    return {"answer"} | {tag for p in parsers if (tag := getattr(p, "answer_field", None))}
+    return {"answer"} | {tag for p in _parsers(env) if (tag := getattr(p, "answer_field", None))}
+
+
+def _reads_after_thinking(env: Any) -> bool:
+    """verifiers' ThinkParser (and subclasses) ignore replies without </think>."""
+    return any(
+        "Think" in cls.__name__ for parser in _parsers(env) for cls in type(parser).__mro__
+    )
+
+
+def _parsers(env: Any) -> list[Any]:
+    found = [getattr(env, "parser", None), getattr(getattr(env, "rubric", None), "parser", None)]
+    return [parser for parser in found if parser is not None]

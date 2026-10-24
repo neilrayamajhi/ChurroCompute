@@ -5,11 +5,14 @@ from pathlib import Path
 import pytest
 
 from churro.check.recheck import (
+    CHECKER_VERSION,
     classify_failure,
     failure_result,
     fallback_verifiers,
     final_error,
+    is_current,
     merge_candidates,
+    relabel_windows_only,
     required_verifiers,
     result_path,
     shared_setup_error,
@@ -151,3 +154,29 @@ class TestResultPath:
         assert result_path(Path("results"), "liuliu/regex-craft") == Path(
             "results/liuliu__regex-craft.json"
         )
+
+
+class TestWindowsOnly:
+    CRASH = "  File spawn.py\nOSError: [WinError 6] The handle is invalid\n"
+
+    def test_answer_key_scoring_zero_after_the_crash_is_relabelled(self) -> None:
+        payload = {"summary": {"status": "unchecked"}, "main_problem": "the answer key scores 0"}
+
+        relabelled = relabel_windows_only(payload, self.CRASH)
+
+        assert (relabelled["failure"], relabelled["main_problem"]) == (
+            "needs_linux",
+            "its grader can't run on Windows (process pool); recheck on Linux",
+        )
+
+    def test_real_results_are_kept_even_with_the_crash_in_the_log(self) -> None:
+        payload = {"summary": {"status": "broken"}, "main_problem": "a wrong answer scores 1"}
+
+        assert relabel_windows_only(payload, self.CRASH) == payload
+
+
+class TestIsCurrent:
+    def test_only_results_from_this_checker_with_verdicts_count_as_done(self) -> None:
+        assert is_current({"verdicts": {}, "checker": CHECKER_VERSION})
+        assert not is_current({"verdicts": {}})
+        assert not is_current({"checker": CHECKER_VERSION, "failure": "timeout"})

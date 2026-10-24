@@ -8,6 +8,10 @@ from typing import Literal
 from churro.check.scoreboard import EnvResult
 from churro.check.verdicts import EnvSummary
 
+# Bumped whenever a change to the checks would change a verdict, so the next recheck
+# redoes results saved by an older checker instead of skipping them.
+CHECKER_VERSION = 2
+
 Failure = Literal[
     "needs_v1", "needs_old_verifiers", "needs_linux", "install_failed", "load_failed", "timeout"
 ]
@@ -47,11 +51,33 @@ def classify_failure(stderr: str) -> Failure:
         era = _verifiers_era(required_verifiers(stderr))
         if era is not None:
             return era
-    if any(marker in stderr for marker in _WINDOWS_ONLY):
+    if windows_only(stderr):
         return "needs_linux"
     if any(marker in stderr for marker in _INSTALL):
         return "install_failed"
     return "load_failed"
+
+
+def windows_only(stderr: str) -> bool:
+    """The grader hit a Windows-only process-pool crash (it works on Linux)."""
+    return any(marker in stderr for marker in _WINDOWS_ONLY)
+
+
+def relabel_windows_only(payload: dict[str, object], stderr: str) -> dict[str, object]:
+    """A result whose answer key scored 0 because of the Windows crash, marked as such.
+
+    Graders like verifiers' MathRubric catch that crash and score 0, so it looks like a
+    check that ran but couldn't verify the answer key. It's a platform problem instead."""
+    summary = payload.get("summary")
+    status = summary.get("status") if isinstance(summary, dict) else None
+    if status != "unchecked" or not windows_only(stderr):
+        return payload
+    return {**payload, "failure": "needs_linux", "main_problem": _REASONS["needs_linux"]}
+
+
+def is_current(payload: dict[str, object]) -> bool:
+    """Saved by this version of the checker, with its verdicts."""
+    return "verdicts" in payload and payload.get("checker") == CHECKER_VERSION
 
 
 def required_verifiers(stderr: str) -> list[tuple[str, Version]]:
