@@ -14,8 +14,10 @@ import argparse
 import datetime as dt
 import json
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -45,8 +47,8 @@ from churro.pod_ladder import PRIME_HUB_INDEX  # noqa: E402
 
 LEGACY_PINS = (
     "verifiers==0.3.1",
-    # Pinned to verifiers 0.3.1's own lock file. Newer prime-sandboxes refuses to import
-    # next to the connect-python that the rest of that stack still pulls in.
+    # Pinned to verifiers 0.3.1's own lock file, so every environment is checked
+    # against the same stack.
     "prime-sandboxes==0.2.39",
     "prime-tunnel==0.1.10",
     "renderers==0.1.10",
@@ -157,30 +159,55 @@ def _check(slug: str, args: argparse.Namespace) -> Outcome:
 
 
 def _attempt(slug: str, args: argparse.Namespace, pins: tuple[str, ...], json_path: Path) -> _Attempt:
-    command = [
-        "uv", "run", "--no-project", "--python", args.python,
-        # uv splits --with values on commas, and the repo path may contain some
-        # ("My Code, Projects, etc"), so point at it as "." from inside the repo.
-        "--with-editable", ".",
-        *(arg for pin in pins for arg in ("--with", pin)),
-        "--with", slug.rsplit("/", 1)[-1],
-        "--extra-index-url", PRIME_HUB_INDEX.format(slug=slug),
-        "python", str(REPO / "tools" / "recheck_env.py"), slug,
-        "--rows", str(args.rows), "--json", str(json_path),
+    """Install the environment into a brand-new virtual environment, check it, delete it.
+
+    Not `uv run --with`: that layers the packages on top of whatever environment it finds
+    in the current folder, and the repo's own .venv (verifiers 0.3.0 with an old
+    connect-python) leaked into every check that way.
+    """
+    workdir = Path(tempfile.mkdtemp(prefix="churro-check-"))
+    venv = workdir / "venv"
+    python = venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    steps = [
+        ["uv", "venv", str(venv), "--python", args.python, "--quiet"],
+        [
+            "uv", "pip", "install", "--python", str(python),
+            "-e", ".",  # the repo; run from inside it because its path may contain commas
+            *pins, slug.rsplit("/", 1)[-1],
+            "--extra-index-url", PRIME_HUB_INDEX.format(slug=slug),
+        ],
+        [
+            str(python), str(REPO / "tools" / "recheck_env.py"), slug,
+            "--rows", str(args.rows), "--json", str(json_path),
+        ],
     ]
+    deadline = time.monotonic() + args.timeout
+    logs: list[str] = []
+    try:
+        for command in steps:
+            stdout, stderr, returncode, timed_out = _run(command, deadline - time.monotonic())
+            logs.append(f"$ {' '.join(command)}\n\n--- stdout ---\n{stdout}\n--- stderr ---\n{stderr}")
+            if timed_out or returncode != 0:
+                break
+        return _Attempt("\n\n".join(logs), stderr, timed_out)
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
+
+
+def _run(command: list[str], timeout: float) -> tuple[str, str, int, bool]:
+    if timeout <= 0:
+        return "", "", 1, True
     proc = subprocess.Popen(
         command, cwd=REPO, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         text=True, encoding="utf-8", errors="replace", env=_env(),
     )
     try:
-        stdout, stderr = proc.communicate(timeout=args.timeout)
-        timed_out = False
+        stdout, stderr = proc.communicate(timeout=timeout)
+        return stdout, stderr, proc.returncode, False
     except subprocess.TimeoutExpired:
         _kill_tree(proc.pid)
         stdout, stderr = proc.communicate()
-        timed_out = True
-    log = f"$ {' '.join(command)}\n\n--- stdout ---\n{stdout}\n--- stderr ---\n{stderr}"
-    return _Attempt(log, stderr, timed_out)
+        return stdout, stderr, 1, True
 
 
 def _checked(path: Path) -> bool:
@@ -205,8 +232,17 @@ def _listing() -> list[str]:
         return []
 
 
+# Settings that would point the check at some other Python environment (this script's
+# own, an activated conda one) instead of the fresh one it builds.
+_ENVIRONMENT_POINTERS = (
+    "VIRTUAL_ENV", "CONDA_PREFIX", "CONDA_DEFAULT_ENV", "CONDA_SHLVL",
+    "PYTHONPATH", "PYTHONHOME", "UV_PROJECT_ENVIRONMENT",
+)
+
+
 def _env() -> dict[str, str]:
-    return {**os.environ, "PYTHONUTF8": "1", "PRIME_DISABLE_VERSION_CHECK": "1"}
+    inherited = {k: v for k, v in os.environ.items() if k.upper() not in _ENVIRONMENT_POINTERS}
+    return {**inherited, "PYTHONUTF8": "1", "PRIME_DISABLE_VERSION_CHECK": "1"}
 
 
 if __name__ == "__main__":

@@ -52,7 +52,7 @@ def main() -> None:
 
 
 def _install_report() -> str:
-    lines = ["--- installed versions ---"]
+    lines = [f"--- python: {sys.executable} ---", "--- installed versions ---"]
     for name in WATCHED:
         try:
             lines.append(f"{name}=={metadata.version(name)}")
