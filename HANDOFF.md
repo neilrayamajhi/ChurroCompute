@@ -51,8 +51,12 @@ goal is a public audit of Prime Intellect's Environments Hub (see `BUILD_PLAN.md
 ## Next steps, in order
 
 1. ~~Run round 2~~ and ~~confirm the broken graders~~: done Oct 28, 3 confirmed (above).
-2. **Recheck the 6 Windows-only math environments on Linux (WSL)**: acereason-math,
-   deepscaler-math, skywork-math, hendrycksmath, intellect-math, science-env.
+2. ~~Recheck the 6 Windows-only math environments on Linux~~: done Oct 28 in Docker
+   (`python:3.12-slim`), results in `results/linux/`. All 6 grade correctly (5/5 tasks,
+   no warnings). Combined round-2 totals: 3 broken, 7 reject reworded answers,
+   26 grade correctly, 3 version mismatches, 21 couldn't be checked (60 total).
+   A RunPod rerun of all 60 was tried and abandoned: Prime's hub and HF rate-limit
+   datacenter IPs (403/429), and the account has no credit left.
 3. **Oct 31 go/stop:** go if there are **3 or more real broken graders** (currently 3).
 4. **If go:** put the real numbers into `drafts/verifiers_issue.md` and `AUDIT_DRAFT.md`
    (the `[bracket]` placeholders); file issues on the broken environments; ask in Prime's
