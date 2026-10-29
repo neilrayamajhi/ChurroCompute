@@ -34,18 +34,26 @@ goal is a public audit of Prime Intellect's Environments Hub (see `BUILD_PLAN.md
   3. `math_verify`'s process pool crashes on Windows (WinError 6) and MathRubric turns it
      into a silent 0. Those results are now labelled "can't run on Windows".
   4. Datasets built on demand (`get_eval_dataset()`) are read; time limit 420s -> 900s.
-- **Round 2 has not run yet.**
+- **Round 2 ran Oct 28** (checker v2, `results/BREAKDOWN.md`): 2 broken, 7 reject reworded
+  answers, 21 grade correctly, 3 version mismatches, 27 couldn't be checked.
+- **3 broken graders confirmed by hand** with verifiers 0.3.1 (meets the Oct 31 "go" bar):
+  1. `liuliu/regex-craft`: any valid regex scores 0.5, right or wrong.
+  2. `maziyar/OpenMed_ICD10`: `_evaluate_accuracy` (80% of the reward) gets the raw message
+     list instead of the parsed `\boxed{}` codes, so accuracy is always 0. Right and wrong
+     codes both total 0.2 on all 5 tasks tested.
+  3. `shashwat23/ifbench`: `constraint_params` never reaches the reward, so it scores length
+     and layout, not the instruction. On "include exactly 2 numbers": obeying 0.61, same text
+     with 7 numbers 0.61, longer reply with none 0.70. The checker only flagged this as a
+     warning (its answer key is a constraint name, not a response); found by reading the code.
+     Its loader also crashes on Windows without `python -X utf8`, and it clones
+     `temp_ifbench/` into the current folder.
 
 ## Next steps, in order
 
-1. **Run round 2:** double-click `RUN_RECHECK.bat`, or in a terminal here:
-   `uv run --no-project --python 3.12 --with-editable . python tools/recheck.py`.
-   About an hour. It redoes every result saved by an older checker. Output:
-   `results/SCOREBOARD.md`, `results/BREAKDOWN.md`, `results/<owner>__<env>.json`,
-   one log per environment in `results/logs/`.
-2. **Read `results/BREAKDOWN.md`.** For every "Broken grader", open its log and the
-   environment's grading code and confirm it's a real bug, not a checker artifact.
-3. **Oct 31 go/stop:** go if there are **3 or more real broken graders**.
+1. ~~Run round 2~~ and ~~confirm the broken graders~~: done Oct 28, 3 confirmed (above).
+2. **Recheck the 6 Windows-only math environments on Linux (WSL)**: acereason-math,
+   deepscaler-math, skywork-math, hendrycksmath, intellect-math, science-env.
+3. **Oct 31 go/stop:** go if there are **3 or more real broken graders** (currently 3).
 4. **If go:** put the real numbers into `drafts/verifiers_issue.md` and `AUDIT_DRAFT.md`
    (the `[bracket]` placeholders); file issues on the broken environments; ask in Prime's
    Discord whether bounties are open (income side track). Timeline in `BUILD_PLAN.md`.
