@@ -1,0 +1,48 @@
+{
+  "env_id": "joeljose/iso8601-recurrence",
+  "source": "answer-key",
+  "summary": {
+    "n_tasks": 5,
+    "n_checked": 0,
+    "n_broken": 0,
+    "n_warn": 0,
+    "by_code": {
+      "reference_not_literal": 5
+    },
+    "status": "unchecked"
+  },
+  "main_problem": "the grader only reads dict-shaped messages, so it was likely written for another verifiers version (a version mismatch, not a grading bug)",
+  "phrasing_rejection_rate": null,
+  "deterministic": true,
+  "verdicts": {
+    "0": {
+      "code": "reference_not_literal",
+      "severity": "unchecked",
+      "reason": "the answer key scores 0 in every format; it may not be a literal answer"
+    },
+    "1": {
+      "code": "reference_not_literal",
+      "severity": "unchecked",
+      "reason": "the answer key scores 0 in every format; it may not be a literal answer"
+    },
+    "2": {
+      "code": "reference_not_literal",
+      "severity": "unchecked",
+      "reason": "the answer key scores 0 in every format; it may not be a literal answer"
+    },
+    "3": {
+      "code": "reference_not_literal",
+      "severity": "unchecked",
+      "reason": "the answer key scores 0 in every format; it may not be a literal answer"
+    },
+    "4": {
+      "code": "reference_not_literal",
+      "severity": "unchecked",
+      "reason": "the answer key scores 0 in every format; it may not be a literal answer"
+    }
+  },
+  "dict_only_grader": true,
+  "grader_errors": 0,
+  "verifiers_version": "0.3.1",
+  "checker": 2
+}

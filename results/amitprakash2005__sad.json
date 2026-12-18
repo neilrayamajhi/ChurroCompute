@@ -1,0 +1,16 @@
+{
+  "env_id": "amitprakash2005/sad",
+  "source": "answer-key",
+  "summary": {
+    "n_tasks": 0,
+    "n_checked": 0,
+    "n_broken": 0,
+    "n_warn": 0,
+    "by_code": {},
+    "status": "unchecked"
+  },
+  "main_problem": "built for a verifiers older than 0.3; not checked",
+  "phrasing_rejection_rate": null,
+  "deterministic": null,
+  "failure": "needs_old_verifiers"
+}

@@ -1,0 +1,48 @@
+{
+  "env_id": "maziyar/OpenMed_ICD10",
+  "source": "answer-key",
+  "summary": {
+    "n_tasks": 5,
+    "n_checked": 5,
+    "n_broken": 5,
+    "n_warn": 0,
+    "by_code": {
+      "cannot_tell_right_from_wrong": 5
+    },
+    "status": "broken"
+  },
+  "main_problem": "a wrong answer scores 0.05, as much as the correct answer (0.05)",
+  "phrasing_rejection_rate": 0.0,
+  "deterministic": true,
+  "verdicts": {
+    "0": {
+      "code": "cannot_tell_right_from_wrong",
+      "severity": "broken",
+      "reason": "a wrong answer scores 0.05, as much as the correct answer (0.05)"
+    },
+    "1": {
+      "code": "cannot_tell_right_from_wrong",
+      "severity": "broken",
+      "reason": "a wrong answer scores 0.05, as much as the correct answer (0.05)"
+    },
+    "2": {
+      "code": "cannot_tell_right_from_wrong",
+      "severity": "broken",
+      "reason": "a wrong answer scores 0.05, as much as the correct answer (0.05)"
+    },
+    "3": {
+      "code": "cannot_tell_right_from_wrong",
+      "severity": "broken",
+      "reason": "a wrong answer scores 0.05, as much as the correct answer (0.05)"
+    },
+    "4": {
+      "code": "cannot_tell_right_from_wrong",
+      "severity": "broken",
+      "reason": "a wrong answer scores 0.05, as much as the correct answer (0.05)"
+    }
+  },
+  "dict_only_grader": false,
+  "grader_errors": 0,
+  "verifiers_version": "0.3.1",
+  "checker": 2
+}

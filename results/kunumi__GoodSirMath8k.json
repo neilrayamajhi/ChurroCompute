@@ -1,0 +1,48 @@
+{
+  "env_id": "kunumi/GoodSirMath8k",
+  "source": "answer-key",
+  "summary": {
+    "n_tasks": 5,
+    "n_checked": 5,
+    "n_broken": 0,
+    "n_warn": 5,
+    "by_code": {
+      "partial_credit_for_nothing": 5
+    },
+    "status": "ok"
+  },
+  "main_problem": "strict about format: rejects 80% of correct answers worded differently (e.g. 'Answer: X')",
+  "phrasing_rejection_rate": 0.8,
+  "deterministic": true,
+  "verdicts": {
+    "0": {
+      "code": "partial_credit_for_nothing",
+      "severity": "warn",
+      "reason": "doing nothing earns 0.400431 (the correct answer earns 1.5026); check this is intended"
+    },
+    "1": {
+      "code": "partial_credit_for_nothing",
+      "severity": "warn",
+      "reason": "doing nothing earns 0.400431 (the correct answer earns 1.52847); check this is intended"
+    },
+    "2": {
+      "code": "partial_credit_for_nothing",
+      "severity": "warn",
+      "reason": "doing nothing earns 0.400431 (the correct answer earns 1.50472); check this is intended"
+    },
+    "3": {
+      "code": "partial_credit_for_nothing",
+      "severity": "warn",
+      "reason": "doing nothing earns 0.400431 (the correct answer earns 1.55311); check this is intended"
+    },
+    "4": {
+      "code": "partial_credit_for_nothing",
+      "severity": "warn",
+      "reason": "doing nothing earns 0.400431 (the correct answer earns 1.50653); check this is intended"
+    }
+  },
+  "dict_only_grader": false,
+  "grader_errors": 0,
+  "verifiers_version": "0.3.1",
+  "checker": 2
+}

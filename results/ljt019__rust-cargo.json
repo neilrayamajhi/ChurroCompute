@@ -1,0 +1,48 @@
+{
+  "env_id": "ljt019/rust-cargo",
+  "source": "answer-key",
+  "summary": {
+    "n_tasks": 5,
+    "n_checked": 0,
+    "n_broken": 0,
+    "n_warn": 0,
+    "by_code": {
+      "no_reference": 5
+    },
+    "status": "unchecked"
+  },
+  "main_problem": "no reference answer or solution to test with",
+  "phrasing_rejection_rate": null,
+  "deterministic": null,
+  "verdicts": {
+    "0": {
+      "code": "no_reference",
+      "severity": "unchecked",
+      "reason": "no reference answer or solution to test with"
+    },
+    "1": {
+      "code": "no_reference",
+      "severity": "unchecked",
+      "reason": "no reference answer or solution to test with"
+    },
+    "2": {
+      "code": "no_reference",
+      "severity": "unchecked",
+      "reason": "no reference answer or solution to test with"
+    },
+    "3": {
+      "code": "no_reference",
+      "severity": "unchecked",
+      "reason": "no reference answer or solution to test with"
+    },
+    "4": {
+      "code": "no_reference",
+      "severity": "unchecked",
+      "reason": "no reference answer or solution to test with"
+    }
+  },
+  "dict_only_grader": false,
+  "grader_errors": 0,
+  "verifiers_version": "0.3.1",
+  "checker": 2
+}

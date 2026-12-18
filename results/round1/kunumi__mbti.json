@@ -1,0 +1,47 @@
+{
+  "env_id": "kunumi/mbti",
+  "source": "answer-key",
+  "summary": {
+    "n_tasks": 5,
+    "n_checked": 5,
+    "n_broken": 0,
+    "n_warn": 5,
+    "by_code": {
+      "partial_credit_for_nothing": 5
+    },
+    "status": "ok"
+  },
+  "main_problem": "strict about format: rejects 60% of correct answers worded differently (e.g. 'Answer: X')",
+  "phrasing_rejection_rate": 0.6,
+  "deterministic": true,
+  "verdicts": {
+    "0": {
+      "code": "partial_credit_for_nothing",
+      "severity": "warn",
+      "reason": "doing nothing earns 0.2 (the correct answer earns 2.6); check this is intended"
+    },
+    "1": {
+      "code": "partial_credit_for_nothing",
+      "severity": "warn",
+      "reason": "doing nothing earns 0.2 (the correct answer earns 2.6); check this is intended"
+    },
+    "2": {
+      "code": "partial_credit_for_nothing",
+      "severity": "warn",
+      "reason": "doing nothing earns 0.2 (the correct answer earns 2.6); check this is intended"
+    },
+    "3": {
+      "code": "partial_credit_for_nothing",
+      "severity": "warn",
+      "reason": "doing nothing earns 0.2 (the correct answer earns 2.6); check this is intended"
+    },
+    "4": {
+      "code": "partial_credit_for_nothing",
+      "severity": "warn",
+      "reason": "doing nothing earns 0.2 (the correct answer earns 2.6); check this is intended"
+    }
+  },
+  "dict_only_grader": false,
+  "grader_errors": 0,
+  "verifiers_version": "0.3.1"
+}

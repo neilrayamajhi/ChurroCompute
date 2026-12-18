@@ -1,0 +1,48 @@
+{
+  "env_id": "runes/temporal-bench",
+  "source": "answer-key",
+  "summary": {
+    "n_tasks": 5,
+    "n_checked": 5,
+    "n_broken": 0,
+    "n_warn": 0,
+    "by_code": {
+      "ok": 5
+    },
+    "status": "ok"
+  },
+  "main_problem": null,
+  "phrasing_rejection_rate": 0.0,
+  "deterministic": true,
+  "verdicts": {
+    "0": {
+      "code": "ok",
+      "severity": "ok",
+      "reason": "the correct answer scores 1, a wrong one 0, nothing 0"
+    },
+    "1": {
+      "code": "ok",
+      "severity": "ok",
+      "reason": "the correct answer scores 1, a wrong one 0, nothing 0"
+    },
+    "2": {
+      "code": "ok",
+      "severity": "ok",
+      "reason": "the correct answer scores 1, a wrong one 0, nothing 0"
+    },
+    "3": {
+      "code": "ok",
+      "severity": "ok",
+      "reason": "the correct answer scores 1, a wrong one 0, nothing 0"
+    },
+    "4": {
+      "code": "ok",
+      "severity": "ok",
+      "reason": "the correct answer scores 1, a wrong one 0, nothing 0"
+    }
+  },
+  "dict_only_grader": false,
+  "grader_errors": 0,
+  "verifiers_version": "0.3.1",
+  "checker": 2
+}
