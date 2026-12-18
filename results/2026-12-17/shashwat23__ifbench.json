@@ -1,0 +1,48 @@
+{
+  "env_id": "shashwat23/ifbench",
+  "source": "answer-key",
+  "summary": {
+    "n_tasks": 5,
+    "n_checked": 5,
+    "n_broken": 0,
+    "n_warn": 5,
+    "by_code": {
+      "partial_credit_for_nothing": 5
+    },
+    "status": "ok"
+  },
+  "main_problem": "doing nothing earns 0.325 (the correct answer earns 0.34); check this is intended",
+  "phrasing_rejection_rate": 0.0,
+  "deterministic": true,
+  "verdicts": {
+    "0": {
+      "code": "partial_credit_for_nothing",
+      "severity": "warn",
+      "reason": "doing nothing earns 0.325 (the correct answer earns 0.34); check this is intended"
+    },
+    "1": {
+      "code": "partial_credit_for_nothing",
+      "severity": "warn",
+      "reason": "doing nothing earns 0.325 (the correct answer earns 0.34); check this is intended"
+    },
+    "2": {
+      "code": "partial_credit_for_nothing",
+      "severity": "warn",
+      "reason": "doing nothing earns 0.325 (the correct answer earns 0.34); check this is intended"
+    },
+    "3": {
+      "code": "partial_credit_for_nothing",
+      "severity": "warn",
+      "reason": "doing nothing earns 0.325 (the correct answer earns 0.34); check this is intended"
+    },
+    "4": {
+      "code": "partial_credit_for_nothing",
+      "severity": "warn",
+      "reason": "doing nothing earns 0.325 (the correct answer earns 0.34); check this is intended"
+    }
+  },
+  "dict_only_grader": false,
+  "grader_errors": 0,
+  "verifiers_version": "0.3.1",
+  "checker": 2
+}
